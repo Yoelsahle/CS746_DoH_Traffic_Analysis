@@ -1,10 +1,11 @@
-# CS 746 DoH project — core EDA, statistics, and robustness notebooks
-# Install: python -m pip install -r requirements.txt
-# Tested notebook code uses these packages; NFStream is NOT required.
+# Dependencies for all five CS 746 DoH traffic analysis notebooks.
+# Install using the project's interpreter (not the Anaconda base Python):
+# ./.venv/bin/python -m pip install -r requirements.txt
 numpy>=2.0,<3
 pandas>=2.2,<4
 matplotlib>=3.8,<4
 seaborn>=0.13,<1
 scipy>=1.12,<2
 statsmodels>=0.14,<1
+scikit-learn>=1.5,<2
 ipykernel>=6.29,<9

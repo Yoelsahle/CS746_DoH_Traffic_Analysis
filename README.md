@@ -1,105 +1,97 @@
-# CS 746 — Exploratory and Statistical Analysis of Normal and Malicious DNS-over-HTTPS Traffic
+# CS 746 — Exploratory, Statistical, and Machine-Learning Analysis of DNS-over-HTTPS Traffic
 
-A reproducible, notebook-based investigation of network-flow characteristics in **benign Cloudflare** and **malicious DNSCat2** DNS-over-HTTPS (DoH) traffic. This project focuses on exploratory data analysis, nonparametric statistical comparisons, and robustness checks—not training or validating a malicious-traffic classifier.
+This repository investigates observable network-flow differences between selected benign Cloudflare DNS-over-HTTPS (DoH) traffic and malicious DNSCat2 tunneling traffic. The research begins with exploratory data analysis, statistical inference, and robustness checks, then evaluates two benign-only novelty-detection methods and two supervised classification methods. The findings apply to these two selected collection scenarios, not to all encrypted DNS traffic.
 
 ## Research questions
 
-1. Do the selected benign and malicious DoH traffic samples differ in traffic-volume, packet-size, and timing features?
-2. Which features show the largest distributional differences?
-3. How sensitive are the results to duplicate removal, class-balanced subsampling, and correlated features?
+1. Which packet-volume, packet-size, ratio, connection-duration, and timing features differ between the selected benign and malicious flows?
+2. Which differences remain meaningful after multiple-testing correction, effect-size analysis, deduplication, and balanced subsampling?
+3. How do benign-only anomaly detection (Isolation Forest and LOF) and supervised classification (Logistic Regression and Random Forest) compare on a held-out, row-level test split?
 
-## Data
+## Dataset
 
 **Source:** CIRA-CIC-DoHBrw-2020, Canadian Institute for Cybersecurity, University of New Brunswick.
 
-Place these files **next to the notebooks**, retaining their exact names:
+| CSV file | Scenario | Rows |
+| --- | --- | ---: |
+| `normal_doh_traffic_cloudflare_server (1).csv` | Benign Cloudflare DoH | 2,350 |
+| `dnscat2_data_4 (1).csv` | Malicious DNSCat2 traffic | 10,298 |
+| **Total** | | **12,648** |
 
-- `normal_doh_traffic_cloudflare_server (1).csv` — benign Cloudflare traffic (2,350 records)
-- `dnscat2_data_4 (1).csv` — malicious DNSCat2 traffic (10,298 records)
+The exploratory audit reported no missing values, 57 exact duplicate rows, and one constant numeric field (`mindelay`), leaving **15 variable numeric predictors**. The machine-learning notebooks remove exact duplicate flow records *before* splitting, resulting in 12,591 rows. Both `traffic_class` (target label) and `is_doh` (source label) are explicitly excluded from model predictors.
 
-The combined sample has **12,648 flow records**. The initial exploration found **57 exact duplicate rows**, no missing values, and a constant numeric feature (`mindelay`). The analysis compares **15 nonconstant numerical features**. Source feature values may have been scaled or transformed; do not assume that values represent raw physical units without verifying the source preprocessing.
+**Data provenance and limits:** The CSVs already contain extracted flow features. This project does not claim to independently reconstruct these features from raw PCAP files. Feature scaling and physical units have not been independently verified. The two scenarios may differ in collection conditions as well as maliciousness; class proportions do not represent real network prevalence. Verify the dataset's redistribution terms before making its files public.
 
-These are selected traffic scenarios, not a representative estimate of real-world malicious DoH prevalence.
+## Notebooks — run in this order
 
-## Project files
-
-| File | Description |
+| Notebook | Purpose |
 | --- | --- |
-| `01_Data_Exploration_Draft.ipynb` | Data checks, class distribution, descriptive statistics, histograms, boxplots, Spearman correlations, pairplot, and interpretations |
-| `02_Statistical_Analysis_Draft.ipynb` | Two-sided Mann–Whitney U tests, Cliff's delta, Benjamini–Hochberg FDR correction, effect-size plot, and results export |
-| `03_Robustness_Analysis_Final.ipynb` | Duplicate-removal sensitivity, repeated balanced subsampling, feature redundancy, and four CSV exports |
-| `requirements.txt` | Dependencies for the three main notebooks |
-| `results/` | Generated statistical and robustness result tables |
-| `00_PCAP_Feature_Extraction_Final.ipynb` | **Optional / on hold**: separate raw-PCAP feature-extraction experiment; not needed to run the three analyses |
+| `01_Data_Exploration_Final.ipynb` | Class distribution, feature audit, descriptive statistics, histograms, boxplots, correlations, scatterplots, and interpretive notes. Completed exploration with interpretation of the principal figures. |
+| `02_Statistical_Analysis_Final.ipynb` | Two-sided Mann–Whitney U, Cliff's delta, Benjamini–Hochberg FDR correction, effect-size ranking, CSV export, and additional consistency checks. Includes a feature-redundancy diagnostic. |
+| `03_Robustness_Analysis_Final.ipynb` | Duplicate-removal sensitivity, 20 class-balanced subsamples, and Spearman feature redundancy. |
+| `04_Unsupervised_Anomaly_Detection_Final.ipynb` | Isolation Forest and LOF (`novelty=True`) trained on benign flows; evaluation on held-out benign and malicious flows with thresholds based on benign validation scores. |
+| `05_Supervised_Classification_Final.ipynb` | Logistic Regression and Random Forest; held-out evaluation, ROC/PR plots, confusion-matrix counts, feature importances, and cross-model results export. |
 
-If your downloaded robustness notebook has a suffix such as `(1)`, you can rename it to `03_Robustness_Analysis_Final.ipynb` for consistency.
+**Final files:** All five notebooks listed above are the corrected, executed submission versions. Earlier Draft, Finaldraft, and uncorrected modeling duplicates are not required for reproduction.
 
-## Installation (macOS / VS Code)
+## Environment setup (macOS / VS Code)
 
-Open a terminal in the **project root folder** (the folder containing the CSV files and notebooks):
+Open VS Code in the folder containing the notebooks and the two CSV files. Select the Python interpreter in `.venv/bin/python` as the Jupyter kernel.
 
 ```bash
+# Create the virtual environment ONLY if one does not already exist:
 python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+
+# Use the project interpreter explicitly to avoid accidentally using Anaconda:
+./.venv/bin/python -m pip install -r requirements.txt
+
+# Verify the installed imports:
+./.venv/bin/python -c "import numpy, pandas, scipy, statsmodels, sklearn, matplotlib, seaborn; print('Ready')"
 ```
 
-If you already have a working `.venv`, activate it and run the final installation command rather than creating another environment.
+The Python environment used for the project was Python 3.15 on macOS; the notebooks require compatible builds of the packages listed in `requirements.txt`. A different supported Python version may also work, but package availability can vary.
 
-In VS Code, install the **Python** and **Jupyter** extensions, open the project folder, and select the `.venv` interpreter as the notebook kernel. The terminal's active environment and the notebook kernel can be different; check the kernel shown in the notebook toolbar.
+## Reproducing experiments
 
-## Running the project
+1. Keep the input CSVs at the project root with their **exact original names**.
+2. Select the `.venv` Jupyter kernel, then **Run All** and save the notebooks in the order shown above.
+3. The first three notebooks analyze the full dataset and its sensitivity variants. The last two remove exact duplicate flow records before stratified **60/20/20 train/validation/test** partitioning with random seed 42.
+4. Isolation Forest and LOF train only on benign training records; their thresholds use the 95th percentile of benign validation anomaly scores. Logistic Regression and Random Forest train on labeled training records. Model preprocessing is fitted to training data only.
+5. Inspect the outputs in `results/` and ensure the figures and tables match the submitted final report.
 
-Run these notebooks in order, using **Run All** in VS Code:
+## Selected statistical findings
 
-1. `01_Data_Exploration_Draft.ipynb`
-2. `02_Statistical_Analysis_Draft.ipynb`
-3. `03_Robustness_Analysis_Final.ipynb`
+Across the 15 varying numerical features, 14 met the Benjamini–Hochberg FDR-adjusted significance threshold in the original comparison. Cliff's delta described the strength and direction of rank-based differences. The significance decision for `num_pkts_ration` changed after removing the 57 duplicates. The 20 balanced-subsample checks supported the stability of most differences. Strongly correlated feature pairs suggest redundant information.
 
-The notebooks load the CSVs from the current working directory (`Path.cwd()`). If a file-not-found error occurs, make sure the notebook is running from the project root and the filenames match exactly. Each notebook can be run independently after the data and dependencies are available.
+## Selected corrected model findings
 
-**Expected CSV outputs** (created in `results/`):
+| Model | Precision | Recall | F1-score |
+| --- | ---: | ---: | ---: |
+| Isolation Forest | 0.9908 | 0.8335 | 0.9054 |
+| LOF (novelty) | 0.8821 | 0.0835 | 0.1525 |
+| Logistic Regression | 1.0000 | 0.9990 | 0.9995 |
+| Random Forest | 1.0000 | 1.0000 | 1.0000 |
+
+These figures reflect the *corrected* saved test-run outputs and should be verified against newly generated CSVs if the notebooks are rerun. The nearly perfect supervised scores **must not** be interpreted as proven performance on new capture environments: the evaluation uses a random **row-level split** of two distinct collection scenarios. Relationships among flows, feature redundancy, and dataset-specific artifacts could inflate apparent generalization. Supervised and benign-only approaches also have different training information, so comparison should acknowledge this difference.
+
+## Generated files
+
+The notebooks write CSV summaries and visualizations in `results/`, including:
 
 - `statistical_feature_comparison.csv`
-- `robustness_baseline.csv`
-- `robustness_dedup_comparison.csv`
-- `robustness_balanced_sampling.csv`
-- `robustness_feature_correlations.csv`
+- `robustness_baseline.csv`, `robustness_dedup_comparison.csv`, `robustness_balanced_sampling.csv`, `robustness_feature_correlations.csv`
+- `unsupervised_model_metrics.csv`, `unsupervised_test_predictions.csv`, `unsupervised_roc_pr.png`
+- `supervised_model_metrics.csv`, `supervised_test_predictions.csv`, `supervised_roc_pr.png`, `supervised_rf_feature_importances.csv`, `supervised_rf_importances.png`
+- `all_model_comparison.csv` (generated when Notebook 04 has already produced its metrics)
 
-## Analysis methods
+## Reproducibility, limitations, and submission
 
-**Exploration:** data-quality checks, descriptive statistics by class, feature distributions, boxplots, Spearman correlation heatmap, and a class-balanced pairplot sample for readability. Full datasets are retained for primary descriptive and statistical comparisons.
+- Notebook inputs are selected, pre-extracted flow features; neither payload inspection nor a deployable detector is claimed.
+- Splitting takes place at the **row** level, not by capture/host/session. Independent-capture validation is not provided.
+- ROC-AUC, PR-AUC, precision, recall, F1, and confusion-matrix counts describe this fixed experiment only; model thresholds matter.
+- Do **not** commit `.venv/`, `.venv-pcap/`, caches, credentials, or unnecessary duplicate notebooks.
+- Source code, figures, dataset attribution, results, and this documentation support reproducibility. Follow the course's AI-use disclosure and academic-integrity policy in the report.
 
-**Statistical comparison:** two-sided Mann–Whitney U tests for each nonconstant numeric feature; Cliff's delta for effect-size magnitude and direction; Benjamini–Hochberg false-discovery-rate correction at 0.05 for multiple testing. Effect sizes are **not** classifier feature importances.
+**Repository:** https://github.com/Yoelsahle/CS746_DoH_Traffic_Analysis
 
-**Robustness:** repeat the comparisons after exact-row deduplication; use repeated balanced subsampling (20 runs, with the full benign subset reused and the malicious subset resampled); inspect strongly correlated features with Spearman's rho. These checks assess sensitivity within the selected dataset and do not constitute independent validation.
-
-## Summary of observed results
-
-In the saved analysis results, **14 of 15** tested features were significant after FDR correction in the original sample. The `num_pkts_ration` significance decision changed after duplicate removal, indicating sensitivity to preprocessing. Several feature pairs showed high correlation, indicating potential redundancy. Repeated balanced subsampling supported stability for most features under the sampled conditions.
-
-These are **sample-specific statistical associations**, not evidence of generalizable attack detection accuracy. Always use the newly generated tables as the authoritative results after rerunning the notebooks.
-
-## Limitations
-
-- Flow observations may be dependent when drawn from the same hosts, sessions, or captures.
-- Benign Cloudflare and malicious DNSCat2 captures may differ in collection conditions.
-- Feature scaling and provenance have not been independently reconstructed from raw PCAPs.
-- Class counts are imbalanced; balanced runs reuse all benign observations.
-- Some features are redundant or highly correlated.
-- No external validation, trained classifier, or predictive accuracy evaluation was performed.
-
-## Optional PCAP work (not required)
-
-Raw-PCAP extraction was included in the original proposal but is **not part of the completed analysis pipeline**. The current analysis uses the provided pre-extracted CSV features. NFStream is **not** included in the main requirements because it may require a separate compatible Python environment and native capture dependencies. Do not describe the supplied CSVs as independently regenerated from PCAPs.
-
-## Reproducibility and GitHub submission
-
-Keep the notebooks, exact-name input CSVs, `requirements.txt`, and this README in the same project root. Do not commit `.venv/`, `.venv-pcap/`, raw packet captures containing sensitive information, or local cache files. Check data-sharing permissions and repository size before publishing the source CSVs.
-
-For the CS 746 project submission, include the **GitHub repository URL in the Project Update Report PDF**, along with methodology, progress, results, limitations, and remaining work. The repository URL should be added only after the repository is actually published.
-
-## Attribution
-
-Dataset: **CIRA-CIC-DoHBrw-2020**, Canadian Institute for Cybersecurity, University of New Brunswick. Consult the dataset's official documentation and the project proposal for the original references and citation details.
+**Dataset citation:** Canadian Institute for Cybersecurity, University of New Brunswick, *CIRA-CIC-DoHBrw-2020* (2020). See the final report for additional methodological citations.
